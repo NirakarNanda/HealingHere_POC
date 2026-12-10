@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SyncStatusBadge } from "@/components/sync/sync-status-badge";
 import { PatientForm } from "@/components/patients/patient-form";
-import { PtReportDialog, PtReportSheet, sendReportOnWhatsapp } from "@/components/patients/pt-report";
+import { PtReportDialog, PtReportPrintRoot, sendReportOnWhatsapp } from "@/components/patients/pt-report";
 import { serializeTreatments } from "@/lib/report/report";
 import { triggerSync } from "@/lib/sync/sync-engine";
 import { formatAge } from "@/lib/patients/age";
@@ -291,11 +291,7 @@ export function PatientDetails({
       <PtReportDialog patient={patient} open={reportOpen} onOpenChange={setReportOpen} />
 
       {/* Print root: hidden on screen; print CSS shows only this A4 sheet. */}
-      {patient && (
-        <div className="pt-report-print-root" aria-hidden>
-          <PtReportSheet patient={patient} />
-        </div>
-      )}
+      {patient && <PtReportPrintRoot patient={patient} />}
     </>
   );
 }

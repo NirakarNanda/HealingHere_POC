@@ -217,16 +217,27 @@
 ::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted-foreground) / 0.45); }
 
 /* ---------- PT Report printing ----------
-   The report sheet lives in .pt-report-print-root (hidden on screen).
-   When printing, everything else is hidden and only the A4 sheet shows,
-   black on white regardless of the app theme. */
+   Exactly one A4 page, no matter what.
+   The report sheet lives in .pt-report-print-root. On screen it is laid
+   out offscreen at true A4 width so PtReportPrintRoot can measure it and
+   scale it down if it would exceed one page (shrunk, never truncated).
+   When printing, everything that is not an ancestor of the print root is
+   display:none — the old visibility:hidden approach kept the whole app
+   layout alive, which paginated into blank extra sheets. @page margin 0
+   also suppresses the browser header/footer (date, title, URL, page no);
+   the sheet carries its own internal padding instead. */
 .pt-report-print-root {
-  display: none;
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  width: 210mm;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 @page {
   size: A4;
-  margin: 12mm;
+  margin: 0;
 }
 
 @media print {
@@ -236,21 +247,30 @@
     overflow: visible !important;
     background: #fff !important;
   }
-  body * {
-    visibility: hidden;
+  /* Remove the app from print layout entirely; keep only the print root
+     and its ancestors (whose layout is reset below). */
+  body:has(.pt-report-print-root) *:not(:has(.pt-report-print-root)):not(.pt-report-print-root):not(.pt-report-print-root *) {
+    display: none !important;
+  }
+  body:has(.pt-report-print-root) *:has(.pt-report-print-root) {
+    position: static !important;
+    transform: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
   }
   .pt-report-print-root {
-    display: block;
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-  }
-  .pt-report-print-root,
-  .pt-report-print-root * {
+    position: static;
+    left: auto;
     visibility: visible;
-  }
-  .pt-report-print-root > div {
-    padding: 0 !important;
+    width: 210mm;
+    height: 296mm;
+    overflow: hidden;
+    page-break-inside: avoid;
+    break-inside: avoid;
   }
 }

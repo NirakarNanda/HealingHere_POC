@@ -13,6 +13,16 @@ import { editPatientRecord, triggerSync } from "@/lib/sync/sync-engine";
 import { resolveAge } from "@/lib/patients/age";
 import type { Patient, PatientFormValues } from "@/types/patient";
 import { cn } from "@/lib/utils";
+import { SuggestionChips } from "./suggestion-chips";
+
+/** Common physiotherapy cases — tap a chip instead of typing the complaint. */
+const PROBLEM_SUGGESTIONS = [
+  "Low back pain", "Neck pain", "Knee pain", "Shoulder pain", "Frozen shoulder",
+  "Sciatica", "Cervical spondylosis", "Lumbar spondylosis",
+  "Post-op knee replacement", "Post-op hip replacement", "Sports injury",
+  "Heel pain / Plantar fasciitis", "Tennis elbow", "Wrist pain", "Ankle sprain",
+  "Stroke rehabilitation", "Bell's palsy", "Post-fracture stiffness",
+] as const;
 
 interface FieldErrors {
   patientName?: string;
@@ -242,6 +252,15 @@ export function PatientForm({ patient, onSaved }: { patient?: Patient; onSaved?:
             onChange={set("problem")}
             aria-invalid={!!errors.problem}
             className={inputClass(errors.problem)}
+          />
+          <SuggestionChips
+            suggestions={PROBLEM_SUGGESTIONS}
+            value={values.problem}
+            onChange={(next) => {
+              setValues((v) => ({ ...v, problem: next }));
+              setErrors((prev) => ({ ...prev, problem: undefined }));
+            }}
+            ariaLabel="Common problem suggestions"
           />
           <FieldError message={errors.problem} />
         </div>
