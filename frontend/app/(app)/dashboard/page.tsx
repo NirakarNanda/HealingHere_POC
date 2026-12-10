@@ -120,7 +120,7 @@ export default function DashboardPage() {
       )}
 
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent className="sm:max-w-2xl" aria-describedby={undefined}>
+        <DialogContent className="sm:max-w-3xl" aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle className="text-xl">Add Patient</DialogTitle>
             <DialogDescription>

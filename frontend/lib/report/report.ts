@@ -1,4 +1,4 @@
-import type { Patient, TreatmentEntry } from "@/types/patient";
+import type { Patient, PatientReportValues, TreatmentEntry } from "@/types/patient";
 import { resolveAge } from "@/lib/patients/age";
 
 /**
@@ -48,6 +48,42 @@ export function cleanTreatments(entries?: TreatmentEntry[] | null): TreatmentEnt
     .filter((e) => e.treatment.length > 0);
 }
 
+/** Empty PT Report section, for a brand-new patient. */
+export function blankReportValues(): PatientReportValues {
+  return {
+    height: "",
+    weight: "",
+    observation: "",
+    advice: "",
+    electrotherapy: [],
+    exerciseTherapy: [],
+  };
+}
+
+/** Report section values prefilled from a saved record (missing = empty). */
+export function reportValuesFromPatient(patient: Patient): PatientReportValues {
+  return {
+    height: patient.height ?? "",
+    weight: patient.weight ?? "",
+    observation: patient.observation ?? "",
+    advice: patient.advice ?? "",
+    electrotherapy: cleanTreatments(patient.electrotherapy),
+    exerciseTherapy: cleanTreatments(patient.exerciseTherapy),
+  };
+}
+
+/** Trim + drop blank treatment rows before saving / sending. */
+export function cleanReportValues(values: PatientReportValues): PatientReportValues {
+  return {
+    height: values.height.trim(),
+    weight: values.weight.trim(),
+    observation: values.observation.trim(),
+    advice: values.advice.trim(),
+    electrotherapy: cleanTreatments(values.electrotherapy),
+    exerciseTherapy: cleanTreatments(values.exerciseTherapy),
+  };
+}
+
 /** "TENS (8 MIN); IFT" — readable one-line form used for Sheets + summaries. */
 export function serializeTreatments(entries?: TreatmentEntry[] | null): string {
   return cleanTreatments(entries)
@@ -83,6 +119,27 @@ export function whatsappPhone(phone: string): string {
   if (digits.length === 10) return `91${digits}`;
   if (digits.length === 11 && digits.startsWith("0")) return `91${digits.slice(1)}`;
   return digits;
+}
+
+/**
+ * Can this registered number receive a WhatsApp message via wa.me?
+ * Returns an error message to show on the phone field, or null when usable.
+ * Indian mobiles are 10 digits starting 6–9 (91 prefix added by
+ * whatsappPhone); an explicit +<country> number is honoured as entered.
+ */
+export function whatsappPhoneError(phone: string): string | null {
+  const trimmed = (phone ?? "").trim();
+  if (!trimmed) return "Enter the patient's WhatsApp number to send the report.";
+  const digits = trimmed.replace(/\D/g, "");
+  if (trimmed.startsWith("+") && !digits.startsWith("91")) {
+    return digits.length >= 8 && digits.length <= 15
+      ? null
+      : "This number doesn't look like a valid WhatsApp number.";
+  }
+  const normalised = whatsappPhone(trimmed);
+  return /^91[6-9]\d{9}$/.test(normalised)
+    ? null
+    : "Enter a valid 10-digit mobile number for WhatsApp.";
 }
 
 /** Plain-text summary of the report for the wa.me fallback message. */

@@ -19,6 +19,64 @@ export type WhatsappShareOutcome =
   | "fallback" // PDF downloaded + wa.me opened
   | "fallback-blocked"; // PDF downloaded, but the browser blocked wa.me
 
+export type WhatsappDirectOutcome =
+  | "opened" // wa.me chat opened in the pre-opened window + PDF downloaded
+  | "blocked" // browser blocked the window; caller shows a tappable fallback
+  | "opened-no-pdf"; // chat opened, but PDF generation failed
+
+/**
+ * Open a blank window synchronously inside the click handler, BEFORE any
+ * async save/PDF work — otherwise popup blockers eat the wa.me window.
+ * Returns null when blocked. The caller later navigates it with
+ * sendReportToWhatsappChat(), or closes it if saving fails / offline.
+ */
+export function openWhatsappChatWindow(): Window | null {
+  const chatWindow = window.open("about:blank", "_blank");
+  if (chatWindow) {
+    try {
+      chatWindow.document.write(
+        "<title>Opening WhatsApp…</title>" +
+          '<p style="font-family:system-ui,sans-serif;padding:2rem">Saving the patient… ' +
+          "WhatsApp will open here in a moment.</p>"
+      );
+      chatWindow.document.close();
+    } catch {
+      // Placeholder text is best-effort; navigation below is what matters.
+    }
+  }
+  return chatWindow;
+}
+
+/**
+ * Free Save & Send flow: download the one-page PDF to attach, then navigate
+ * the pre-opened window straight into the registered number's WhatsApp chat
+ * with the report summary prefilled. The doctor taps Send inside WhatsApp —
+ * this is not auto-send, and wa.me cannot attach the PDF itself.
+ */
+export async function sendReportToWhatsappChat(
+  patient: Patient,
+  chatWindow: Window | null
+): Promise<WhatsappDirectOutcome> {
+  let pdfOk = true;
+  try {
+    const blob = await generateReportPdf(patient);
+    downloadBlob(blob, reportFileName(patient));
+  } catch {
+    pdfOk = false;
+  }
+
+  const url = buildWhatsappUrl(patient);
+  if (chatWindow && !chatWindow.closed) {
+    chatWindow.location.href = url;
+    return pdfOk ? "opened" : "opened-no-pdf";
+  }
+  // No pre-opened window (blocked, or closed during save): try once more —
+  // usually still blocked outside a click, caller shows a fallback link.
+  const opened = window.open(url, "_blank", "noopener,noreferrer");
+  if (!opened) return "blocked";
+  return pdfOk ? "opened" : "opened-no-pdf";
+}
+
 function downloadBlob(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

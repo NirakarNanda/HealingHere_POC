@@ -57,19 +57,23 @@ export interface Patient {
   serverId?: string;
 }
 
-/** Fields the doctor enters on the patient form. */
-export type PatientFormValues = Pick<
-  Patient,
-  "patientName" | "age" | "phone" | "gender" | "problem" | "injuryHistory" | "notes" | "remainingPayment"
->;
-
 /** PT Report fields the doctor edits in the report section. */
 export type PatientReportValues = Required<
   Pick<Patient, "height" | "weight" | "observation" | "advice" | "electrotherapy" | "exerciseTherapy">
 >;
 
+/**
+ * Fields the doctor enters on the patient form — including the PT Report
+ * section, so a new patient and their report save in one go (2026-12-10).
+ */
+export type PatientFormValues = Pick<
+  Patient,
+  "patientName" | "age" | "phone" | "gender" | "problem" | "injuryHistory" | "notes" | "remainingPayment"
+> &
+  PatientReportValues;
+
 /** Everything editable after creation (patient form + PT report). */
-export type PatientEditableValues = PatientFormValues & PatientReportValues;
+export type PatientEditableValues = PatientFormValues;
 
 export type PatientSyncPatch = Partial<
   Pick<Patient, "syncStatus" | "syncAttempts" | "lastSyncAttempt" | "syncedAt" | "serverId" | "updatedAt">

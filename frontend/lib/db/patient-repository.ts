@@ -15,13 +15,7 @@ function nowIso(): string {
 export async function createPatient(values: PatientFormValues): Promise<Patient> {
   const timestamp = nowIso();
   const patient: Patient = {
-    // PT Report fields start empty; filled in from the report section.
-    height: "",
-    weight: "",
-    observation: "",
-    advice: "",
-    electrotherapy: [],
-    exerciseTherapy: [],
+    // Includes the PT Report section fields — patient + report in one go.
     ...values,
     localId: crypto.randomUUID(),
     createdAt: timestamp,

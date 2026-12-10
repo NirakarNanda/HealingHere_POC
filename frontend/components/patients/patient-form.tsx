@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { ChevronDown, FileText, Loader2, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,9 +11,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { createPatient } from "@/lib/db/patient-repository";
 import { editPatientRecord, triggerSync } from "@/lib/sync/sync-engine";
 import { resolveAge } from "@/lib/patients/age";
+import {
+  blankReportValues,
+  buildWhatsappUrl,
+  cleanReportValues,
+  reportValuesFromPatient,
+  whatsappPhoneError,
+} from "@/lib/report/report";
+import { openWhatsappChatWindow, sendReportToWhatsappChat } from "@/lib/report/share";
 import type { Patient, PatientFormValues } from "@/types/patient";
 import { cn } from "@/lib/utils";
 import { SuggestionChips } from "./suggestion-chips";
+import { PtReportFields } from "./pt-report-fields";
 
 /** Common physiotherapy cases — tap a chip instead of typing the complaint. */
 const PROBLEM_SUGGESTIONS = [
@@ -76,6 +85,7 @@ function blankValues(): PatientFormValues {
     injuryHistory: "",
     notes: "",
     remainingPayment: 0,
+    ...blankReportValues(),
   };
 }
 
@@ -99,12 +109,14 @@ export function PatientForm({ patient, onSaved }: { patient?: Patient; onSaved?:
       injuryHistory: patient.injuryHistory ?? "",
       notes: patient.notes ?? "",
       remainingPayment: patient.remainingPayment ?? 0,
+      ...reportValuesFromPatient(patient),
     };
   });
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<false | "save" | "whatsapp">(false);
+  const [reportOpen, setReportOpen] = useState(true);
 
-  const set = (key: keyof PatientFormValues) => (
+  const set = (key: "patientName" | "phone" | "problem" | "injuryHistory" | "notes") => (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
     setValues((v) => ({ ...v, [key]: e.target.value }));
@@ -113,30 +125,56 @@ export function PatientForm({ patient, onSaved }: { patient?: Patient; onSaved?:
 
   const inputClass = (hasError?: string) => cn(hasError && "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/30");
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
+  /** Trim text fields + drop blank treatment rows before saving/sending. */
+  function cleanValues(): PatientFormValues {
+    return {
+      ...values,
+      patientName: values.patientName.trim(),
+      phone: values.phone.trim(),
+      problem: values.problem.trim(),
+      injuryHistory: values.injuryHistory.trim(),
+      notes: values.notes.trim(),
+      ...cleanReportValues(values),
+    };
+  }
+
+  /** Save patient + PT report in one go (IndexedDB first, syncs after). */
+  async function savePatient(clean: PatientFormValues): Promise<Patient> {
+    if (patient) {
+      await editPatientRecord(patient.localId, clean);
+      return { ...patient, ...clean, updatedAt: new Date().toISOString() };
+    }
+    const created = await createPatient(clean);
+    if (typeof navigator === "undefined" || navigator.onLine) triggerSync();
+    return created;
+  }
+
+  function validateOrToast(): PatientFormValues | null {
     const validation = validate(values);
     setErrors(validation);
     if (Object.keys(validation).length > 0) {
       toast.error("Please fix the highlighted fields.");
-      return;
+      return null;
     }
+    return cleanValues();
+  }
 
-    setSaving(true);
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    const clean = validateOrToast();
+    if (!clean) return;
+
+    setSaving("save");
     try {
-      if (patient) {
-        await editPatientRecord(patient.localId, values);
-        toast.success("Changes saved · will sync automatically");
-      } else {
-        await createPatient(values);
-        const wasOffline = typeof navigator !== "undefined" && !navigator.onLine;
-        toast.success(
-          wasOffline
+      await savePatient(clean);
+      const wasOffline = typeof navigator !== "undefined" && !navigator.onLine;
+      toast.success(
+        isEditing
+          ? "Changes saved · will sync automatically"
+          : wasOffline
             ? "Saved locally · Will sync when internet returns"
             : "Patient saved safely on this device"
-        );
-        if (!wasOffline) triggerSync();
-      }
+      );
       onSaved?.();
     } catch {
       toast.error(isEditing ? "Could not save changes. Please try again." : "Could not save the patient. Please try again.");
@@ -144,6 +182,65 @@ export function PatientForm({ patient, onSaved }: { patient?: Patient; onSaved?:
       setSaving(false);
     }
   }
+
+  /**
+   * Free Save & Send: save first, then open WhatsApp directly in the
+   * registered number's chat with the report prefilled and the one-page
+   * PDF downloaded to attach. The doctor taps Send inside WhatsApp —
+   * wa.me cannot auto-send or attach the PDF itself.
+   */
+  async function handleSaveAndSend() {
+    const clean = validateOrToast();
+    if (!clean) return;
+
+    const phoneError = whatsappPhoneError(clean.phone);
+    if (phoneError) {
+      setErrors((prev) => ({ ...prev, phone: phoneError }));
+      toast.error("Fix the WhatsApp number, or use Save Patient instead.");
+      return;
+    }
+
+    const offline = typeof navigator !== "undefined" && !navigator.onLine;
+    // Open the chat window synchronously in this click, before any async
+    // save/PDF work, so popup blockers don't eat it. Navigated after save.
+    const chatWindow = offline ? null : openWhatsappChatWindow();
+
+    setSaving("whatsapp");
+    try {
+      const saved = await savePatient(clean);
+      if (offline) {
+        toast.info(
+          "Patient + report saved on this device · You're offline — send the report from patient details when internet returns"
+        );
+        onSaved?.();
+        return;
+      }
+      const outcome = await sendReportToWhatsappChat(saved, chatWindow);
+      if (outcome === "opened") {
+        toast.success("Saved · WhatsApp opened in the patient's chat — tap Send there, attach the downloaded PDF");
+      } else if (outcome === "opened-no-pdf") {
+        toast.warning("Saved · WhatsApp opened with the report summary, but the PDF could not be generated");
+      } else {
+        toast.warning("Saved · Browser blocked the WhatsApp window", {
+          duration: 12000,
+          action: {
+            label: "Open WhatsApp",
+            onClick: () => window.open(buildWhatsappUrl(saved), "_blank", "noopener,noreferrer"),
+          },
+        });
+      }
+      onSaved?.();
+    } catch {
+      chatWindow?.close();
+      toast.error("Could not save the patient. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const reportTreatmentCount =
+    cleanReportValues(values).electrotherapy.length +
+    cleanReportValues(values).exerciseTherapy.length;
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-5">
@@ -286,18 +383,80 @@ export function PatientForm({ patient, onSaved }: { patient?: Patient; onSaved?:
         </div>
       </div>
 
-      <Button type="submit" size="lg" className="w-full sm:w-auto sm:min-w-44" disabled={saving}>
-        {saving ? (
-          <>
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-            {isEditing ? "Saving…" : "Saving…"}
-          </>
-        ) : isEditing ? (
-          "Save changes"
-        ) : (
-          "Save Patient"
+      <section className="rounded-xl border border-border bg-card/50">
+        <button
+          type="button"
+          aria-expanded={reportOpen}
+          onClick={() => setReportOpen((open) => !open)}
+          className="flex min-h-[52px] w-full items-center gap-2 px-4 py-3 text-left"
+        >
+          <FileText className="h-5 w-5 shrink-0" aria-hidden />
+          <span className="flex-1">
+            <span className="block text-[15px] font-semibold text-foreground">
+              PT Report <span className="font-normal text-muted-foreground">(optional)</span>
+            </span>
+            <span className="block text-[13px] text-muted-foreground">
+              {reportOpen
+                ? "Fill the plan now — it saves with the patient and can go straight to their WhatsApp."
+                : reportTreatmentCount > 0
+                  ? `${reportTreatmentCount} treatment${reportTreatmentCount === 1 ? "" : "s"} selected — tap to view or edit.`
+                  : "Height, observation, treatments and advice — tap to add."}
+            </span>
+          </span>
+          <ChevronDown
+            className={cn("h-5 w-5 shrink-0 transition-transform", reportOpen && "rotate-180")}
+            aria-hidden
+          />
+        </button>
+        {reportOpen && (
+          <div className="border-t border-border px-4 py-5">
+            <PtReportFields
+              values={values}
+              onChange={(report) => setValues((v) => ({ ...v, ...report }))}
+              idPrefix="patient-report"
+            />
+          </div>
         )}
-      </Button>
+      </section>
+
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <Button type="submit" size="lg" className="w-full sm:w-auto sm:min-w-44" disabled={saving !== false}>
+          {saving === "save" ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              Saving…
+            </>
+          ) : isEditing ? (
+            "Save changes"
+          ) : (
+            "Save Patient"
+          )}
+        </Button>
+        <Button
+          type="button"
+          size="lg"
+          disabled={saving !== false}
+          onClick={handleSaveAndSend}
+          className="w-full bg-[#25D366] text-[#0b2e1a] hover:bg-[#1ebe5b] sm:w-auto sm:min-w-44"
+        >
+          {saving === "whatsapp" ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              Saving…
+            </>
+          ) : (
+            <>
+              <MessageCircle className="h-4 w-4" aria-hidden />
+              Save &amp; Send on WhatsApp
+            </>
+          )}
+        </Button>
+      </div>
+      <p className="text-[13px] leading-relaxed text-muted-foreground">
+        “Save &amp; Send on WhatsApp” saves the patient and report, then opens WhatsApp in the
+        registered number’s chat with the report filled in and the PDF downloaded to attach. You
+        tap Send inside WhatsApp — it doesn’t send by itself.
+      </p>
     </form>
   );
 }
