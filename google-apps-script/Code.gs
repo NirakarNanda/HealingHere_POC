@@ -47,7 +47,17 @@ var HEADERS = [
   'createdAt',
   'updatedAt',
   'syncedAt',
-  'remainingPayment'
+  'remainingPayment',
+  // PT Report fields (2026-12-10), appended at the end so existing rows
+  // keep their columns aligned; ensureHeaders_() adds them to live sheets.
+  // electrotherapy / exerciseTherapy arrive pre-serialised from the backend
+  // as readable text, e.g. "TENS (8 MIN); IFT".
+  'height',
+  'weight',
+  'observation',
+  'advice',
+  'electrotherapy',
+  'exerciseTherapy'
 ];
 
 /* ------------------------------------------------------------------ */
@@ -171,14 +181,29 @@ function upsertPatient_(patient) {
   var localId = String(patient.localId);
   var rowNumber = findRowByLocalId_(sheet, localId);
 
-  var values = HEADERS.map(function (header) {
+  var sheetHeaders = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0]
+    .map(function (h) { return String(h); });
+  // Preserve cells in legacy/unknown columns (e.g. dateOfBirth) on update:
+  // the payload no longer carries them, but the sheet keeps them as history.
+  var existingRow = rowNumber > 0
+    ? sheet.getRange(rowNumber, 1, 1, sheetHeaders.length).getValues()[0]
+    : [];
+  var values = sheetHeaders.map(function (header, colIndex) {
     var value = patient[header];
-    return value === undefined || value === null ? '' : value;
+    if (value === undefined || value === null) {
+      return HEADERS.indexOf(header) === -1 && existingRow[colIndex] !== undefined
+        ? existingRow[colIndex]
+        : '';
+    }
+    if (Object.prototype.toString.call(value) === '[object Array]') {
+      return serializeTreatments_(value);
+    }
+    return value;
   });
 
   var action;
   if (rowNumber > 0) {
-    sheet.getRange(rowNumber, 1, 1, HEADERS.length).setValues([values]);
+    sheet.getRange(rowNumber, 1, 1, sheetHeaders.length).setValues([values]);
     action = 'updated';
   } else {
     sheet.appendRow(values);
@@ -245,6 +270,16 @@ function maybeBackfillAgeOnce_(sheet) {
     Logger.log('backfillAge_ failed: ' + err);
   }
   props.setProperty('ageBackfilled_v1', 'done');
+}
+
+/** "TENS (8 MIN); IFT" — readable cell form for a treatment-entry array. */
+function serializeTreatments_(entries) {
+  return entries
+    .filter(function (e) { return e && e.treatment; })
+    .map(function (e) {
+      return e.instructions ? e.treatment + ' (' + e.instructions + ')' : e.treatment;
+    })
+    .join('; ');
 }
 
 /**
@@ -341,6 +376,12 @@ function testUpsert_() {
           injuryHistory: '',
           notes: 'Created by testUpsert_ — safe to delete this row.',
           remainingPayment: 500,
+          height: '5.6 ft',
+          weight: '70 kg',
+          observation: 'Script self-test observation',
+          advice: 'Script self-test advice',
+          electrotherapy: 'TENS (8 MIN)',
+          exerciseTherapy: 'SLR; Gait Training',
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
           syncedAt: new Date().toISOString()

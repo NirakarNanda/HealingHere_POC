@@ -89,9 +89,31 @@ interface SheetPatient {
   injuryHistory: string;
   notes: string;
   remainingPayment: number;
+  height: string;
+  weight: string;
+  observation: string;
+  advice: string;
+  /** Serialised readable form, e.g. "TENS (8 MIN); IFT". */
+  electrotherapy: string;
+  exerciseTherapy: string;
   createdAt: string;
   updatedAt: string;
   syncedAt: string;
+}
+
+/** "TENS (8 MIN); IFT" — one readable cell per therapy list in the sheet. */
+function serializeTreatments(
+  entries?: Array<{ treatment: string; instructions?: string }>,
+): string {
+  if (!Array.isArray(entries)) return '';
+  return entries
+    .filter((e) => e && typeof e.treatment === 'string' && e.treatment.trim())
+    .map((e) =>
+      e.instructions && e.instructions.trim()
+        ? `${e.treatment.trim()} (${e.instructions.trim()})`
+        : e.treatment.trim(),
+    )
+    .join('; ');
 }
 
 export async function pushPatientToSheet(
@@ -112,6 +134,12 @@ export async function pushPatientToSheet(
     injuryHistory: patient.injuryHistory,
     notes: patient.notes,
     remainingPayment: patient.remainingPayment ?? 0,
+    height: patient.height ?? '',
+    weight: patient.weight ?? '',
+    observation: patient.observation ?? '',
+    advice: patient.advice ?? '',
+    electrotherapy: serializeTreatments(patient.electrotherapy),
+    exerciseTherapy: serializeTreatments(patient.exerciseTherapy),
     createdAt: patient.createdAt,
     updatedAt: patient.updatedAt,
     syncedAt: patient.syncedAt,

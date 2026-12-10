@@ -12,6 +12,15 @@
  */
 import mongoose, { type InferSchemaType } from 'mongoose';
 
+// One PT management plan row (electrotherapy / exercise therapy).
+const treatmentEntrySchema = new mongoose.Schema(
+  {
+    treatment: { type: String, required: true, trim: true },
+    instructions: { type: String, default: '', trim: true },
+  },
+  { _id: false },
+);
+
 const patientSchema = new mongoose.Schema(
   {
     localId: { type: String, required: true, unique: true, index: true },
@@ -26,6 +35,15 @@ const patientSchema = new mongoose.Schema(
     injuryHistory: { type: String, default: '' },
     notes: { type: String, default: '' },
     remainingPayment: { type: Number, default: 0, min: 0 }, // ₹ still owed by the patient
+    // PT Report fields (2026-12-10). All defaulted so documents written
+    // before the feature keep validating; height/weight are free text
+    // printed exactly as entered (e.g. "5.2 ft" / "65 kg").
+    height: { type: String, default: '', trim: true },
+    weight: { type: String, default: '', trim: true },
+    observation: { type: String, default: '' },
+    advice: { type: String, default: '' },
+    electrotherapy: { type: [treatmentEntrySchema], default: [] },
+    exerciseTherapy: { type: [treatmentEntrySchema], default: [] },
     syncedAt: { type: Date, required: false },
   },
   {

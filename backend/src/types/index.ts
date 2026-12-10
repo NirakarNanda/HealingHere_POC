@@ -2,6 +2,11 @@
  * Shared TypeScript types for the API layer.
  */
 
+export interface TreatmentEntry {
+  treatment: string;
+  instructions: string;
+}
+
 export interface PatientPayload {
   localId: string;
   patientName: string;
@@ -14,6 +19,13 @@ export interface PatientPayload {
   notes: string;
   /** ₹ still owed by the patient */
   remainingPayment: number;
+  /** PT Report fields (2026-12-10); optional for older clients. */
+  height?: string;
+  weight?: string;
+  observation?: string;
+  advice?: string;
+  electrotherapy?: TreatmentEntry[];
+  exerciseTherapy?: TreatmentEntry[];
   createdAt: string; // ISO 8601
   updatedAt: string; // ISO 8601
 }

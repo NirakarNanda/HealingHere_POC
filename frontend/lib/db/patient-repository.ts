@@ -1,6 +1,6 @@
 import { db } from "./database";
 import type { PendingDelete } from "./database";
-import type { Patient, PatientFormValues, PatientSyncPatch } from "@/types/patient";
+import type { Patient, PatientEditableValues, PatientFormValues, PatientSyncPatch } from "@/types/patient";
 import type { ServerPatient } from "@/lib/api/client";
 
 /**
@@ -15,6 +15,13 @@ function nowIso(): string {
 export async function createPatient(values: PatientFormValues): Promise<Patient> {
   const timestamp = nowIso();
   const patient: Patient = {
+    // PT Report fields start empty; filled in from the report section.
+    height: "",
+    weight: "",
+    observation: "",
+    advice: "",
+    electrotherapy: [],
+    exerciseTherapy: [],
     ...values,
     localId: crypto.randomUUID(),
     createdAt: timestamp,
@@ -63,7 +70,7 @@ export async function updateSyncStatus(localId: string, patch: PatientSyncPatch)
   await db.patients.update(localId, { ...patch, updatedAt: nowIso() });
 }
 
-export async function updatePatient(localId: string, values: Partial<PatientFormValues>): Promise<void> {
+export async function updatePatient(localId: string, values: Partial<PatientEditableValues>): Promise<void> {
   await db.patients.update(localId, { ...values, updatedAt: nowIso() });
 }
 
@@ -95,6 +102,12 @@ export async function upsertPulledPatient(
       injuryHistory: server.injuryHistory ?? "",
       notes: server.notes ?? "",
       remainingPayment: server.remainingPayment ?? 0,
+      height: server.height ?? "",
+      weight: server.weight ?? "",
+      observation: server.observation ?? "",
+      advice: server.advice ?? "",
+      electrotherapy: server.electrotherapy ?? [],
+      exerciseTherapy: server.exerciseTherapy ?? [],
       createdAt: server.createdAt,
       updatedAt: server.updatedAt,
       syncStatus: "SYNCED",
@@ -117,6 +130,12 @@ export async function upsertPulledPatient(
     injuryHistory: server.injuryHistory ?? "",
     notes: server.notes ?? "",
     remainingPayment: server.remainingPayment ?? 0,
+    height: server.height ?? "",
+    weight: server.weight ?? "",
+    observation: server.observation ?? "",
+    advice: server.advice ?? "",
+    electrotherapy: server.electrotherapy ?? [],
+    exerciseTherapy: server.exerciseTherapy ?? [],
     createdAt: server.createdAt,
     updatedAt: server.updatedAt,
     syncedAt: server.syncedAt ?? undefined,

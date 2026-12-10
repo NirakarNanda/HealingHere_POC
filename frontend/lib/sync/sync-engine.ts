@@ -13,7 +13,7 @@ import {
   upsertPulledPatient,
 } from "@/lib/db/patient-repository";
 import { resolveAge } from "@/lib/patients/age";
-import type { Patient, PatientFormValues } from "@/types/patient";
+import type { Patient, PatientEditableValues } from "@/types/patient";
 
 /**
  * Sync queue engine.
@@ -109,6 +109,13 @@ export async function syncNow(): Promise<SyncSummary> {
       injuryHistory: p.injuryHistory,
       notes: p.notes,
       remainingPayment: p.remainingPayment ?? 0,
+      // PT Report fields; defaults keep pre-feature local records syncing.
+      height: p.height ?? "",
+      weight: p.weight ?? "",
+      observation: p.observation ?? "",
+      advice: p.advice ?? "",
+      electrotherapy: p.electrotherapy ?? [],
+      exerciseTherapy: p.exerciseTherapy ?? [],
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
     }));
@@ -360,7 +367,7 @@ export async function deletePatientRecord(patient: Patient): Promise<DeleteResul
  */
 export async function editPatientRecord(
   localId: string,
-  values: PatientFormValues
+  values: Partial<PatientEditableValues>
 ): Promise<void> {
   const existing = await getPatient(localId);
   await updatePatient(localId, values);

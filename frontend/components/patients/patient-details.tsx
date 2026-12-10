@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { FileText, Loader2, MessageCircle, Pencil, Printer, RefreshCw, Trash2 } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SyncStatusBadge } from "@/components/sync/sync-status-badge";
 import { PatientForm } from "@/components/patients/patient-form";
+import { PtReportDialog, PtReportSheet, sendReportOnWhatsapp } from "@/components/patients/pt-report";
+import { serializeTreatments } from "@/lib/report/report";
 import { triggerSync } from "@/lib/sync/sync-engine";
 import { formatAge } from "@/lib/patients/age";
 import type { Patient } from "@/types/patient";
@@ -57,6 +59,8 @@ export function PatientDetails({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [sendingReport, setSendingReport] = useState(false);
 
   async function handleDelete() {
     if (!patient || !onDelete) return;
@@ -110,6 +114,22 @@ export function PatientDetails({
                   <Field label="Chief complaint" value={patient.problem} />
                   <Field label="Injury history" value={patient.injuryHistory} />
                   <Field label="Notes" value={patient.notes} />
+                  {(patient.height?.trim() || patient.weight?.trim()) && (
+                    <div className="grid grid-cols-2 gap-5">
+                      <Field label="Height" value={patient.height} />
+                      <Field label="Weight" value={patient.weight} />
+                    </div>
+                  )}
+                  {patient.observation?.trim() && (
+                    <Field label="On observation" value={patient.observation} />
+                  )}
+                  {serializeTreatments(patient.electrotherapy) && (
+                    <Field label="Electrotherapy" value={serializeTreatments(patient.electrotherapy)} />
+                  )}
+                  {serializeTreatments(patient.exerciseTherapy) && (
+                    <Field label="Exercise therapy" value={serializeTreatments(patient.exerciseTherapy)} />
+                  )}
+                  {patient.advice?.trim() && <Field label="Advice" value={patient.advice} />}
                 </div>
 
                 <Separator />
@@ -167,6 +187,39 @@ export function PatientDetails({
                   <Pencil className="h-4 w-4" aria-hidden />
                   Edit patient
                 </Button>
+
+                {/* PT Report: edit the plan, print the A4 sheet, WhatsApp the PDF */}
+                <div className="space-y-2">
+                  <Button className="w-full" onClick={() => setReportOpen(true)}>
+                    <FileText className="h-4 w-4" aria-hidden />
+                    PT Report
+                  </Button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button variant="outline" onClick={() => window.print()}>
+                      <Printer className="h-4 w-4" aria-hidden />
+                      Print report
+                    </Button>
+                    <Button
+                      variant="outline"
+                      disabled={sendingReport}
+                      onClick={async () => {
+                        setSendingReport(true);
+                        try {
+                          await sendReportOnWhatsapp(patient);
+                        } finally {
+                          setSendingReport(false);
+                        }
+                      }}
+                    >
+                      {sendingReport ? (
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                      ) : (
+                        <MessageCircle className="h-4 w-4" aria-hidden />
+                      )}
+                      WhatsApp
+                    </Button>
+                  </div>
+                </div>
 
                 {/* Danger zone */}
                 {!confirmingDelete ? (
@@ -234,6 +287,15 @@ export function PatientDetails({
           )}
         </DialogContent>
       </Dialog>
+
+      <PtReportDialog patient={patient} open={reportOpen} onOpenChange={setReportOpen} />
+
+      {/* Print root: hidden on screen; print CSS shows only this A4 sheet. */}
+      {patient && (
+        <div className="pt-report-print-root" aria-hidden>
+          <PtReportSheet patient={patient} />
+        </div>
+      )}
     </>
   );
 }

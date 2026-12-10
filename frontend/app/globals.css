@@ -215,3 +215,42 @@
   border: 2px solid hsl(var(--background));
 }
 ::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted-foreground) / 0.45); }
+
+/* ---------- PT Report printing ----------
+   The report sheet lives in .pt-report-print-root (hidden on screen).
+   When printing, everything else is hidden and only the A4 sheet shows,
+   black on white regardless of the app theme. */
+.pt-report-print-root {
+  display: none;
+}
+
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
+@media print {
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  body * {
+    visibility: hidden;
+  }
+  .pt-report-print-root {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+  }
+  .pt-report-print-root,
+  .pt-report-print-root * {
+    visibility: visible;
+  }
+  .pt-report-print-root > div {
+    padding: 0 !important;
+  }
+}

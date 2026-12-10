@@ -15,6 +15,11 @@ function dobToAge(dob: string): number {
   return Math.max(0, Math.floor((Date.now() - d.getTime()) / 31557600000));
 }
 
+const treatmentEntrySchema = z.object({
+  treatment: z.string().trim().min(1).max(120),
+  instructions: z.string().trim().max(500).default(''),
+});
+
 export const patientPayloadSchema = z.object({
   localId: z.string().uuid('localId must be a valid UUID'),
   patientName: z.string().trim().min(2, 'Patient name must be at least 2 characters'),
@@ -48,6 +53,14 @@ export const patientPayloadSchema = z.object({
   notes: z.string().default(''),
   /** ₹ still owed by the patient. Optional for old clients — defaults to 0. */
   remainingPayment: z.number().min(0, 'Remaining payment cannot be negative').default(0),
+  // PT Report fields (2026-12-10). Optional with defaults so payloads from
+  // older clients (which never send them) keep validating and syncing.
+  height: z.string().trim().max(40).default(''),
+  weight: z.string().trim().max(40).default(''),
+  observation: z.string().max(5000).default(''),
+  advice: z.string().max(5000).default(''),
+  electrotherapy: z.array(treatmentEntrySchema).max(50).default([]),
+  exerciseTherapy: z.array(treatmentEntrySchema).max(50).default([]),
   createdAt: z.string().datetime({ offset: true, message: 'createdAt must be an ISO date string' }),
   updatedAt: z.string().datetime({ offset: true, message: 'updatedAt must be an ISO date string' }),
 })

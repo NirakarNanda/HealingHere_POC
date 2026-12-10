@@ -8,6 +8,8 @@
  * an escape hatch for pointing at a backend directly (e.g. local debugging
  * without the proxy).
  */
+import type { TreatmentEntry } from "@/types/patient";
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "/api";
 
 export class ApiError extends Error {
@@ -66,6 +68,7 @@ export interface DeletePatientResponse {
   sheetError?: string;
 }
 
+
 /** Patient as returned by GET /api/patients (MongoDB is the source of truth here). */
 export interface ServerPatient {
   id: string;
@@ -78,6 +81,13 @@ export interface ServerPatient {
   injuryHistory: string;
   notes: string;
   remainingPayment: number;
+  /** PT Report fields; absent on records synced before 2026-12-10. */
+  height?: string;
+  weight?: string;
+  observation?: string;
+  advice?: string;
+  electrotherapy?: TreatmentEntry[];
+  exerciseTherapy?: TreatmentEntry[];
   createdAt: string;
   updatedAt: string;
   syncedAt: string | null;
