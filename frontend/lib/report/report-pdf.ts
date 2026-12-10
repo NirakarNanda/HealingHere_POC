@@ -1,7 +1,13 @@
 import type { Patient, TreatmentEntry } from "@/types/patient";
 import {
+  CLINIC_ADDRESS,
   CLINIC_NAME,
+  CLINIC_PHONE,
+  DOCTOR_CREDENTIALS,
   DOCTOR_NAME,
+  DOCTOR_REG,
+  GOOGLE_REVIEW_URL,
+  REVIEW_REQUEST_TEXT,
   cleanTreatments,
   formatReportDate,
   reportAge,
@@ -134,16 +140,32 @@ function layoutReport(
       // Logo is decorative; never block the report on it.
     }
   }
-  const headerTextX = logo ? MARGIN + logoSize + 5 : MARGIN;
+  // Right-aligned clinic block; logo stays on the left.
+  const headerRight = PAGE_W - MARGIN;
+  const headerTextW = CONTENT_W - (logo ? logoSize + 5 : 0);
+  let headerY = headerTop + 6 * s;
   setFont(14, "bold");
-  const clinicLines = doc.splitTextToSize(
-    CLINIC_NAME,
-    PAGE_W - MARGIN - headerTextX
-  ) as string[];
-  clinicLines.forEach((l, i) => text(l, headerTextX, headerTop + (6 + i * 6) * s));
+  const clinicLines = doc.splitTextToSize(CLINIC_NAME, headerTextW) as string[];
+  clinicLines.forEach((l) => {
+    text(l, headerRight, headerY, { align: "right" });
+    headerY += 6 * s;
+  });
+  headerY += 1 * s;
   setFont(11.5, "bold");
-  text(DOCTOR_NAME, headerTextX, headerTop + (7 + clinicLines.length * 6) * s);
-  y = headerTop + Math.max(19, 9 + clinicLines.length * 6 + 5) * s;
+  text(DOCTOR_NAME, headerRight, headerY, { align: "right" });
+  headerY += 5 * s;
+  setFont(10);
+  text(DOCTOR_CREDENTIALS, headerRight, headerY, { align: "right" });
+  headerY += 4.6 * s;
+  text(DOCTOR_REG, headerRight, headerY, { align: "right" });
+  headerY += 4.6 * s;
+  const addressLines = doc.splitTextToSize(CLINIC_ADDRESS, headerTextW) as string[];
+  addressLines.forEach((l) => {
+    text(l, headerRight, headerY, { align: "right" });
+    headerY += 4.6 * s;
+  });
+  text(CLINIC_PHONE, headerRight, headerY, { align: "right" });
+  y = Math.max(headerTop + 19 * s, headerY + 2.5 * s);
   line(MARGIN, MARGIN + CONTENT_W, y, 0, 0.5);
   y += 6.5 * s;
 
@@ -210,6 +232,26 @@ function layoutReport(
   y += 5.5 * s;
   setFont(10.5, "bold");
   text(DOCTOR_NAME.toUpperCase(), PAGE_W - MARGIN, y, { align: "right" });
+  y += 4.6 * s;
+  setFont(9.5);
+  text(`${DOCTOR_CREDENTIALS} · ${DOCTOR_REG}`, PAGE_W - MARGIN, y, {
+    align: "right",
+  });
+
+  /* ---------------- Footer: Google review link ---------------- */
+  y += 9 * s;
+  line(MARGIN, MARGIN + CONTENT_W, y - 5 * s, 200, 0.2);
+  setFont(10.5);
+  const reviewW = doc.getTextWidth(REVIEW_REQUEST_TEXT);
+  const reviewX = (PAGE_W - reviewW) / 2;
+  if (draw) {
+    doc.setTextColor(21, 101, 192);
+    doc.textWithLink(REVIEW_REQUEST_TEXT, reviewX, y, { url: GOOGLE_REVIEW_URL });
+    doc.setDrawColor(21, 101, 192);
+    doc.setLineWidth(0.2);
+    doc.line(reviewX, y + 0.8 * s, reviewX + reviewW, y + 0.8 * s);
+    doc.setTextColor(0, 0, 0);
+  }
 
   return y;
 }

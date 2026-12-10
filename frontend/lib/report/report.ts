@@ -11,6 +11,16 @@ import { resolveAge } from "@/lib/patients/age";
 
 export const CLINIC_NAME = "Bijayalakshmi Physiotherapy Clinic";
 export const DOCTOR_NAME = "Dr. Abhilash Nanda";
+export const DOCTOR_CREDENTIALS = "BPT, MPT (Orthopedic)";
+export const DOCTOR_REG = "Reg-PT00369";
+export const CLINIC_ADDRESS =
+  "Sonepur, Patabhadi, near RTO office, Sonepur, Odisha 767017";
+/** Clinic phone — also the WhatsApp number reports are sent from. */
+export const CLINIC_PHONE = "+91 8093284536";
+export const GOOGLE_REVIEW_URL =
+  "https://www.google.com/maps/place/Bijayalakshmi+physiotherapy+clinic(Dr+Abhilash+NandaPT)/@20.8418913,83.8991438,17z/data=!4m8!3m7!1s0x3a23f330557aa273:0x34182999ff11a86f!8m2!3d20.8418913!4d83.8991438!9m1!1b1!16s%2Fg%2F11rt_sgp1x?entry=ttu&g_ep=EgoyMDI2MTIwNy4wIKXMDSoASAFQAw%3D%3D";
+export const REVIEW_REQUEST_TEXT =
+  "Happy with your treatment? Rate us 5 stars on Google";
 
 export const ELECTROTHERAPY_TREATMENTS = [
   "IFT",
@@ -178,6 +188,11 @@ export function buildWhatsappSummary(patient: Patient): string {
   }
   if (patient.advice?.trim()) lines.push("", "*Advice:*", patient.advice.trim());
   lines.push("", `— ${DOCTOR_NAME}`);
+  lines.push(
+    "",
+    "⭐ Happy with your treatment? Please give us a 5-star review on Google:",
+    GOOGLE_REVIEW_URL
+  );
   return lines.join("\n");
 }
 

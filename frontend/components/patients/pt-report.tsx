@@ -14,8 +14,14 @@ import {
 } from "@/components/ui/dialog";
 import { editPatientRecord } from "@/lib/sync/sync-engine";
 import {
+  CLINIC_ADDRESS,
   CLINIC_NAME,
+  CLINIC_PHONE,
+  DOCTOR_CREDENTIALS,
   DOCTOR_NAME,
+  DOCTOR_REG,
+  GOOGLE_REVIEW_URL,
+  REVIEW_REQUEST_TEXT,
   buildWhatsappUrl,
   cleanReportValues,
   cleanTreatments,
@@ -99,6 +105,10 @@ export function PtReportSheet({ patient, className }: { patient: Patient; classN
         <div className="text-right">
           <p className="text-base font-bold leading-tight sm:text-lg">{CLINIC_NAME}</p>
           <p className="mt-0.5 text-[14px] font-semibold">{DOCTOR_NAME}</p>
+          <p className="text-[12px] leading-snug">{DOCTOR_CREDENTIALS}</p>
+          <p className="text-[12px] leading-snug">{DOCTOR_REG}</p>
+          <p className="ml-auto mt-1 max-w-[340px] text-[12px] leading-snug">{CLINIC_ADDRESS}</p>
+          <p className="text-[12px] leading-snug">{CLINIC_PHONE}</p>
         </div>
       </header>
 
@@ -146,7 +156,22 @@ export function PtReportSheet({ patient, className }: { patient: Patient; classN
       <div className="mt-10 text-right">
         <div className="ml-auto w-52 border-t border-black" aria-hidden />
         <p className="mt-1.5 text-[13px] font-bold uppercase">{DOCTOR_NAME}</p>
+        <p className="text-[11px] leading-snug">
+          {DOCTOR_CREDENTIALS} · {DOCTOR_REG}
+        </p>
       </div>
+
+      <footer className="mt-6 border-t border-neutral-300 pt-3 text-center text-[13px]">
+        ⭐{" "}
+        <a
+          href={GOOGLE_REVIEW_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-semibold text-blue-700 underline"
+        >
+          {REVIEW_REQUEST_TEXT}
+        </a>
+      </footer>
     </div>
   );
 }
