@@ -26,6 +26,7 @@ import {
   cleanReportValues,
   cleanTreatments,
   formatReportDate,
+  normalizeLineBreaks,
   reportAge,
   reportValuesFromPatient,
 } from "@/lib/report/report";
@@ -128,14 +129,16 @@ export function PtReportSheet({ patient, className }: { patient: Patient; classN
 
       {patient.problem?.trim() && (
         <ReportSection title="Problem">
-          <p className="whitespace-pre-line text-[13px] leading-snug">{patient.problem.trim()}</p>
+          <p className="whitespace-pre-line text-[13px] leading-snug">
+            {normalizeLineBreaks(patient.problem.trim())}
+          </p>
         </ReportSection>
       )}
 
       {patient.observation?.trim() && (
         <ReportSection title="On Observation">
           <p className="whitespace-pre-line text-[13px] leading-snug">
-            {patient.observation.trim()}
+            {normalizeLineBreaks(patient.observation.trim())}
           </p>
         </ReportSection>
       )}
@@ -149,7 +152,9 @@ export function PtReportSheet({ patient, className }: { patient: Patient; classN
 
       {patient.advice?.trim() && (
         <ReportSection title="Advice">
-          <p className="whitespace-pre-line text-[13px] leading-snug">{patient.advice.trim()}</p>
+          <p className="whitespace-pre-line text-[13px] leading-snug">
+            {normalizeLineBreaks(patient.advice.trim())}
+          </p>
         </ReportSection>
       )}
 
@@ -161,16 +166,26 @@ export function PtReportSheet({ patient, className }: { patient: Patient; classN
         </p>
       </div>
 
-      <footer className="mt-6 border-t border-neutral-300 pt-3 text-center text-[13px]">
-        ⭐{" "}
-        <a
-          href={GOOGLE_REVIEW_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-semibold text-blue-700 underline"
-        >
-          {REVIEW_REQUEST_TEXT}
-        </a>
+      <footer className="mt-6 border-t border-neutral-300 pt-3 text-center">
+        <div className="inline-flex flex-col items-center gap-1.5">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-neutral-300 bg-white text-[15px] font-bold text-[#4285F4]">
+            G
+          </span>
+          <p className="text-[13px]">
+            {REVIEW_REQUEST_TEXT} —{" "}
+            <a
+              href={GOOGLE_REVIEW_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-blue-700 underline"
+            >
+              Click here
+            </a>
+          </p>
+          <span className="text-[15px] leading-none tracking-[2px] text-[#D4AF37]" aria-label="5 stars">
+            ★★★★★
+          </span>
+        </div>
       </footer>
     </div>
   );
@@ -336,7 +351,9 @@ function PtReportBody({ patient, initialTab }: { patient: Patient; initialTab: "
         <p className="text-[13px] leading-relaxed text-muted-foreground">
           “Send on WhatsApp” creates a PDF of this report and opens the share sheet — pick WhatsApp
           and the patient, then confirm sending inside WhatsApp. If sharing isn’t available, the PDF
-          downloads and the patient’s WhatsApp chat opens with a text summary to attach it to.
+          downloads and the patient’s WhatsApp chat opens with a short message — attach the PDF
+          there. The message never includes the full report text or the long review link; the
+          review link is inside the PDF.
         </p>
       </TabsContent>
     </Tabs>

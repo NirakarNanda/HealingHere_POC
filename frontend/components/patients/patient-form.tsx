@@ -216,10 +216,14 @@ export function PatientForm({ patient, onSaved }: { patient?: Patient; onSaved?:
         return;
       }
       const outcome = await sendReportToWhatsappChat(saved, chatWindow);
-      if (outcome === "opened") {
+      if (outcome === "shared") {
+        toast.success("Saved · Report shared — confirm the patient in WhatsApp to send");
+      } else if (outcome === "cancelled") {
+        toast.info("Saved · Share cancelled — nothing was sent");
+      } else if (outcome === "opened") {
         toast.success("Saved · WhatsApp opened in the patient's chat — tap Send there, attach the downloaded PDF");
       } else if (outcome === "opened-no-pdf") {
-        toast.warning("Saved · WhatsApp opened with the report summary, but the PDF could not be generated");
+        toast.warning("Saved · WhatsApp opened, but the PDF could not be generated");
       } else {
         toast.warning("Saved · Browser blocked the WhatsApp window", {
           duration: 12000,

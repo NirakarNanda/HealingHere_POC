@@ -10,6 +10,7 @@ import {
   REVIEW_REQUEST_TEXT,
   cleanTreatments,
   formatReportDate,
+  normalizeLineBreaks,
   reportAge,
 } from "./report";
 
@@ -78,14 +79,41 @@ function layoutReport(
     doc.line(x1, ly, x2, ly);
   };
 
-  /** Wrapped paragraph; advances y past it. */
+  /** Wrapped paragraph; advances y past it. Real line breaks in the text
+   *  (including literal "\n" typed by the doctor, normalised first) start
+   *  a new line — never rendered as a literal "\n". */
   const paragraph = (value: string, size = 10.5, lineHeight = 5) => {
     setFont(size);
-    const lines = doc.splitTextToSize(value, CONTENT_W) as string[];
-    for (const l of lines) {
-      text(l, MARGIN, y);
-      y += lineHeight * s;
+    for (const para of normalizeLineBreaks(value).split("\n")) {
+      if (!para.trim()) {
+        y += lineHeight * s;
+        continue;
+      }
+      const lines = doc.splitTextToSize(para, CONTENT_W) as string[];
+      for (const l of lines) {
+        text(l, MARGIN, y);
+        y += lineHeight * s;
+      }
     }
+  };
+
+  /** Filled 5-point star centred at (cx, cy), outer radius r. */
+  const drawStar = (cx: number, cy: number, r: number) => {
+    if (!draw) return;
+    const inner = r * 0.382;
+    const points: Array<[number, number]> = [];
+    for (let i = 0; i < 10; i++) {
+      const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+      const rad = i % 2 === 0 ? r : inner;
+      points.push([cx + rad * Math.cos(angle), cy + rad * Math.sin(angle)]);
+    }
+    const segments = points.map((p, i) => {
+      const next = points[(i + 1) % points.length];
+      return [next[0] - p[0], next[1] - p[1]] as [number, number];
+    });
+    doc.setFillColor(212, 175, 55); // gold
+    doc.setDrawColor(212, 175, 55);
+    doc.lines(segments, points[0][0], points[0][1], [1, 1], "FD", true);
   };
 
   const sectionHeading = (title: string) => {
@@ -238,22 +266,56 @@ function layoutReport(
     align: "right",
   });
 
-  /* ---------------- Footer: Google review link ---------------- */
+  /* ---------------- Footer: Google review block ----------------
+   * Centred block: Google "G" mark (white circle, blue G — drawn, no
+   * trademark image), review request text, then 5 gold stars below it.
+   * Only "Click here" is the link (blue + underlined) — the long URL
+   * itself is never printed. jsPDF Helvetica has no ★ glyph, so the
+   * stars are drawn polygons, never a ★ character. */
   y += 9 * s;
-  line(MARGIN, MARGIN + CONTENT_W, y - 5 * s, 200, 0.2);
-  setFont(10.5);
-  const reviewW = doc.getTextWidth(REVIEW_REQUEST_TEXT);
-  const reviewX = (PAGE_W - reviewW) / 2;
+  const footerTop = y - 5 * s;
+  line(MARGIN, MARGIN + CONTENT_W, footerTop, 200, 0.2);
+  const cx = PAGE_W / 2;
+  const circleR = 3.6 * s;
+  const circleCy = y + 4.2 * s;
   if (draw) {
-    doc.setTextColor(21, 101, 192);
-    doc.textWithLink(REVIEW_REQUEST_TEXT, reviewX, y, { url: GOOGLE_REVIEW_URL });
-    doc.setDrawColor(21, 101, 192);
-    doc.setLineWidth(0.2);
-    doc.line(reviewX, y + 0.8 * s, reviewX + reviewW, y + 0.8 * s);
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(180, 180, 180);
+    doc.setLineWidth(0.25);
+    doc.circle(cx, circleCy, circleR, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11 * s);
+    doc.setTextColor(66, 133, 244);
+    doc.text("G", cx, circleCy, { align: "center", baseline: "middle" });
     doc.setTextColor(0, 0, 0);
   }
+  const reviewY = circleCy + circleR + 4.6 * s;
+  setFont(10.5);
+  const clickText = "Click here";
+  const reviewLine = `${REVIEW_REQUEST_TEXT} — ${clickText}`;
+  const reviewW = doc.getTextWidth(reviewLine);
+  const reviewX = (PAGE_W - reviewW) / 2;
+  const clickW = doc.getTextWidth(clickText);
+  const clickX = reviewX + reviewW - clickW;
+  text(REVIEW_REQUEST_TEXT + " — ", reviewX, reviewY);
+  if (draw) {
+    doc.setTextColor(21, 101, 192);
+    doc.text(clickText, clickX, reviewY);
+    doc.setDrawColor(21, 101, 192);
+    doc.setLineWidth(0.2);
+    doc.line(clickX, reviewY + 0.8 * s, clickX + clickW, reviewY + 0.8 * s);
+    doc.setTextColor(0, 0, 0);
+    // Link annotation covers only the "Click here" text.
+    doc.link(clickX, reviewY - 3.6 * s, clickW, 5.2 * s, { url: GOOGLE_REVIEW_URL });
+  }
+  const starR = 2.3 * s;
+  const starCy = reviewY + 5.2 * s;
+  const starGap = 6.4 * s;
+  const starStartX = cx - 2 * starGap;
+  for (let i = 0; i < 5; i++) drawStar(starStartX + i * starGap, starCy, starR);
+  const footerBottom = starCy + starR + 1.5 * s;
 
-  return y;
+  return footerBottom;
 }
 
 export async function generateReportPdf(patient: Patient): Promise<Blob> {

@@ -1,16 +1,21 @@
 import type { Patient } from "@/types/patient";
-import { buildWhatsappUrl, reportFileName } from "./report";
+import { buildWhatsappCaption, buildWhatsappUrl, reportFileName } from "./report";
 import { generateReportPdf } from "./report-pdf";
 
 /**
  * WhatsApp sending for the PT Report.
  *
- * There is no auto-send: the doctor always confirms inside WhatsApp.
- * - Preferred (iPad Safari): generate the PDF and open the native share
- *   sheet with the file attached — the doctor picks WhatsApp + patient.
- * - Fallback: download the PDF and open a wa.me link to the patient's
- *   number with a prefilled text summary, so the PDF can be attached
- *   manually in the chat that opens.
+ * There is no auto-send: the doctor always confirms inside WhatsApp, and
+ * wa.me can never attach a PDF — that is a WhatsApp limitation.
+ * - Preferred (touch devices / iPad): generate the PDF and open the
+ *   native share sheet with the file attached — the patient receives the
+ *   PDF first, then the short caption with their name. The doctor picks
+ *   WhatsApp + patient in the sheet.
+ * - Desktop: share sheets don't reliably offer WhatsApp, so the PDF
+ *   downloads and a wa.me link opens the patient's chat with the same
+ *   short caption — the doctor attaches the downloaded PDF there.
+ * No WhatsApp message ever carries the full report text or the long
+ * Google review URL; the review link lives inside the PDF footer.
  */
 
 export type WhatsappShareOutcome =
@@ -20,9 +25,18 @@ export type WhatsappShareOutcome =
   | "fallback-blocked"; // PDF downloaded, but the browser blocked wa.me
 
 export type WhatsappDirectOutcome =
+  | "shared" // share sheet completed (touch path)
+  | "cancelled" // doctor dismissed the share sheet — do nothing more
   | "opened" // wa.me chat opened in the pre-opened window + PDF downloaded
   | "blocked" // browser blocked the window; caller shows a tappable fallback
   | "opened-no-pdf"; // chat opened, but PDF generation failed
+
+/** Touch devices get the native share sheet (iPad WhatsApp attach path). */
+function canSharePdfOnTouch(file: File): boolean {
+  if (typeof navigator === "undefined" || navigator.maxTouchPoints <= 0) return false;
+  const nav = navigator as Navigator & { canShare?: (data: ShareData) => boolean };
+  return typeof nav.share === "function" && nav.canShare?.({ files: [file] }) === true;
+}
 
 /**
  * Open a blank window synchronously inside the click handler, BEFORE any
@@ -48,21 +62,46 @@ export function openWhatsappChatWindow(): Window | null {
 }
 
 /**
- * Free Save & Send flow: download the one-page PDF to attach, then navigate
- * the pre-opened window straight into the registered number's WhatsApp chat
- * with the report summary prefilled. The doctor taps Send inside WhatsApp —
- * this is not auto-send, and wa.me cannot attach the PDF itself.
+ * Free Save & Send flow. Touch devices first try the native share sheet
+ * with the PDF attached (PDF-then-name in the chat); a cancelled sheet
+ * ends here — nothing else opens. Any other share failure, or a
+ * non-touch device, falls back to downloading the PDF and navigating the
+ * pre-opened window into the patient's WhatsApp chat with the short
+ * caption. The doctor taps Send inside WhatsApp — this is not auto-send,
+ * and wa.me cannot attach the PDF itself.
  */
 export async function sendReportToWhatsappChat(
   patient: Patient,
   chatWindow: Window | null
 ): Promise<WhatsappDirectOutcome> {
   let pdfOk = true;
+  let blob: Blob | null = null;
   try {
-    const blob = await generateReportPdf(patient);
-    downloadBlob(blob, reportFileName(patient));
+    blob = await generateReportPdf(patient);
   } catch {
     pdfOk = false;
+  }
+
+  if (blob) {
+    const file = new File([blob], reportFileName(patient), { type: "application/pdf" });
+    if (canSharePdfOnTouch(file)) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: `PT Report — ${patient.patientName}`,
+          text: buildWhatsappCaption(patient),
+        });
+        chatWindow?.close();
+        return "shared";
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") {
+          chatWindow?.close();
+          return "cancelled";
+        }
+        // Any other share failure falls through to download + wa.me.
+      }
+    }
+    downloadBlob(blob, reportFileName(patient));
   }
 
   const url = buildWhatsappUrl(patient);
@@ -103,7 +142,7 @@ export async function shareReportOnWhatsapp(
       await nav.share({
         files: [file],
         title: `PT Report — ${patient.patientName}`,
-        text: `PT Report for ${patient.patientName}`,
+        text: buildWhatsappCaption(patient),
       });
       return "shared";
     } catch (err) {

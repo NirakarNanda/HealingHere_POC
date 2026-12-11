@@ -47,13 +47,26 @@ export const EXERCISE_THERAPY_TREATMENTS = [
   "Balance and Neuromuscular Training",
 ] as const;
 
+/**
+ * Stored text can contain literal "\n" characters (typed as backslash-n
+ * instead of a real line break) — that showed up as a literal "\n" in the
+ * WhatsApp message. Convert literal \n / \r\n sequences and real CRLF
+ * into real newlines so every renderer shows actual line breaks.
+ */
+export function normalizeLineBreaks(value: string): string {
+  return (value ?? "")
+    .replace(/\\r\\n/g, "\n")
+    .replace(/\\n/g, "\n")
+    .replace(/\r\n?/g, "\n");
+}
+
 /** Trim + drop blank rows so saved/printed reports never carry empty entries. */
 export function cleanTreatments(entries?: TreatmentEntry[] | null): TreatmentEntry[] {
   if (!Array.isArray(entries)) return [];
   return entries
     .map((e) => ({
       treatment: (e?.treatment ?? "").trim(),
-      instructions: (e?.instructions ?? "").trim(),
+      instructions: normalizeLineBreaks(e?.instructions ?? "").trim(),
     }))
     .filter((e) => e.treatment.length > 0);
 }
@@ -75,8 +88,8 @@ export function reportValuesFromPatient(patient: Patient): PatientReportValues {
   return {
     height: patient.height ?? "",
     weight: patient.weight ?? "",
-    observation: patient.observation ?? "",
-    advice: patient.advice ?? "",
+    observation: normalizeLineBreaks(patient.observation ?? ""),
+    advice: normalizeLineBreaks(patient.advice ?? ""),
     electrotherapy: cleanTreatments(patient.electrotherapy),
     exerciseTherapy: cleanTreatments(patient.exerciseTherapy),
   };
@@ -87,8 +100,8 @@ export function cleanReportValues(values: PatientReportValues): PatientReportVal
   return {
     height: values.height.trim(),
     weight: values.weight.trim(),
-    observation: values.observation.trim(),
-    advice: values.advice.trim(),
+    observation: normalizeLineBreaks(values.observation).trim(),
+    advice: normalizeLineBreaks(values.advice).trim(),
     electrotherapy: cleanTreatments(values.electrotherapy),
     exerciseTherapy: cleanTreatments(values.exerciseTherapy),
   };
@@ -152,53 +165,27 @@ export function whatsappPhoneError(phone: string): string | null {
     : "Enter a valid 10-digit mobile number for WhatsApp.";
 }
 
-/** Plain-text summary of the report for the wa.me fallback message. */
-export function buildWhatsappSummary(patient: Patient): string {
-  const lines: string[] = [
+/**
+ * Short WhatsApp caption — patient name first, no report dump, no long
+ * URL. The full report travels as the PDF (attached via the share sheet
+ * on touch devices, downloaded to attach on desktop); the Google review
+ * link lives inside the PDF footer, never in the chat text.
+ */
+export function buildWhatsappCaption(patient: Patient): string {
+  return [
     `*${CLINIC_NAME}*`,
     `PT Report — ${patient.patientName}`,
-  ];
-  const meta: string[] = [];
-  const age = reportAge(patient);
-  if (age) meta.push(`Age: ${age}`);
-  if (patient.height?.trim()) meta.push(`Height: ${patient.height.trim()}`);
-  if (patient.weight?.trim()) meta.push(`Weight: ${patient.weight.trim()}`);
-  const joined = formatReportDate(patient.createdAt);
-  if (joined) meta.push(`Date joined: ${joined}`);
-  if (meta.length) lines.push(meta.join(" · "));
-
-  if (patient.problem?.trim()) lines.push("", `*Problem:* ${patient.problem.trim()}`);
-  if (patient.observation?.trim()) {
-    lines.push("", "*On Observation:*", patient.observation.trim());
-  }
-
-  const electro = cleanTreatments(patient.electrotherapy);
-  if (electro.length) {
-    lines.push("", "*Electrotherapy:*");
-    for (const e of electro) {
-      lines.push(`• ${e.treatment}${e.instructions ? ` — ${e.instructions}` : ""}`);
-    }
-  }
-  const exercise = cleanTreatments(patient.exerciseTherapy);
-  if (exercise.length) {
-    lines.push("", "*Exercise Therapy:*");
-    for (const e of exercise) {
-      lines.push(`• ${e.treatment}${e.instructions ? ` — ${e.instructions}` : ""}`);
-    }
-  }
-  if (patient.advice?.trim()) lines.push("", "*Advice:*", patient.advice.trim());
-  lines.push("", `— ${DOCTOR_NAME}`);
-  lines.push(
+    "Your one-page PT report PDF — please open it.",
+    `— ${DOCTOR_NAME}`,
     "",
-    "⭐ Happy with your treatment? Please give us a 5-star review on Google:",
-    GOOGLE_REVIEW_URL
-  );
-  return lines.join("\n");
+    "⭐⭐⭐⭐⭐",
+    "Happy with your treatment? Please give us a 5-star review on Google — the link is inside your PDF.",
+  ].join("\n");
 }
 
 export function buildWhatsappUrl(patient: Patient): string {
   const phone = whatsappPhone(patient.phone);
-  const text = encodeURIComponent(buildWhatsappSummary(patient));
+  const text = encodeURIComponent(buildWhatsappCaption(patient));
   return phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
 }
 
