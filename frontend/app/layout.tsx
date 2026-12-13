@@ -1,15 +1,19 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces } from "next/font/google";
+import localFont from "next/font/local";
 import { Toaster } from "sonner";
 import "./globals.css";
 import { Providers } from "./providers";
 import { ServiceWorkerRegister } from "./sw-register";
 
-/** Editorial serif for landing headlines — the premium "clinic" voice. */
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  style: ["normal", "italic"],
+/** Editorial serif for landing headlines — the premium "clinic" voice.
+    Self-hosted (variable woff2) so the production build works offline —
+    next/font/google fetches at build time and fails without network. */
+const fraunces = localFont({
+  src: [
+    { path: "./fonts/Fraunces-var.woff2", style: "normal" },
+    { path: "./fonts/Fraunces-var-italic.woff2", style: "italic" },
+  ],
+  weight: "500 700",
   variable: "--font-display",
   display: "swap",
 });
